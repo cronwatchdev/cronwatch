@@ -12,7 +12,7 @@
       "GHSA-4grx-2x9w-596c"
     ],
     "expires": "2027-01-10",
-    "reason": "No upstream patch exists. Only the SQLx MySQL tests enable mysql-rsa. SQLx uses public-key encryption for client authentication, never the private-key operation affected by the Marvin timing attack. The published libraries leave mysql-rsa to the app. Review or remove by expiry."
+    "reason": "The fix (0.10.0) needs crypto-bigint 0.7.11 and so ctutils 0.4.8, which needs Rust 1.87, and Cargo keeps one ctutils 0.4 release for the whole lockfile, held at 0.4.2 for the Rust 1.85 floor. Only the SQLx MySQL tests enable mysql-rsa. SQLx uses public-key encryption for client authentication, never the private-key operation affected by the Marvin timing attack. The published libraries leave mysql-rsa to the app. Review or remove by expiry."
   },
   {
     "ecosystem": "crates.io",

@@ -125,8 +125,12 @@ fn a_match_that_backtracks_without_end_gives_up_within_its_steps() {
     let started = std::time::Instant::now();
     assert_eq!(Regexp::must(r"\n*\n*\n*\n*\n*x", "").try_is_match(&newlines), None);
     assert_eq!(Regexp::must(".*x", "").try_is_match(&"a".repeat(32_000)), None);
+    // A loop of a capturing group whose body has a star of its own (what
+    // the fuzzer found): every pass counts its steps too.
+    let nested = Regexp::must("(\0{10}\0*\0\0)*\0\0\0<", "");
+    assert_eq!(nested.try_is_match(&"\0".repeat(99)), None);
     let took = started.elapsed();
-    eprintln!("two budgets ran out in {took:?}");
+    eprintln!("three budgets ran out in {took:?}");
     // The budget is counted in steps, not time; the limit only catches a
     // match that never stops. A debug build on a slow CI runner takes
     // several seconds, a release build well under one.

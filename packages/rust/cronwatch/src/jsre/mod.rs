@@ -53,7 +53,16 @@ const MAX_DEPTH: usize = 512;
 /// the match gives up, where a pattern that does not backtrack so takes a
 /// small part of it over the 32 KB an expect rule sees. Replacement
 /// (redaction) runs only the SDK's own bounded patterns and has no budget.
+#[cfg(not(fuzzing))]
 const MAX_STEPS: u64 = 50_000_000;
+
+/// Under cargo-fuzz a fiftieth of it. The fuzz build's sanitizer and
+/// coverage make a step some fifty times dearer, and the `jsre` target runs
+/// a pattern twice (as a test and as a replacement), so the full budget
+/// spent twice outlasts libFuzzer's ten-second timeout on a CI runner.
+/// Giving up is the same code either way.
+#[cfg(fuzzing)]
+const MAX_STEPS: u64 = 1_000_000;
 
 /// A compiled pattern. It is read-only once compiled, so one may be shared
 /// by every thread; each match keeps its own state.
