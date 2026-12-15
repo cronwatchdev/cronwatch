@@ -1,7 +1,7 @@
 ---
 title: Privacy
 description: What cronwatch.dev collects, which is very little, and what happens to it.
-updated: 2026-10-15
+updated: 2026-12-15
 ---
 
 # Privacy
@@ -16,7 +16,7 @@ CronWatch runs inside your own application and stores job runs, output, and aler
 
 The site sets no analytics cookies. If you switch between light and dark paper, your choice is saved in your browser's local storage under `cronwatch-theme`, so the next page opens the same way. If you opt out of analytics using the link below, `runlight_ignore` stores that choice. These preferences stay in your browser, and clearing your site data removes them.
 
-Most styles and scripts load from cronwatch.dev. The analytics script loads from t.cronwatch.dev, on every page except the contact form and its replies. The fonts come from Adobe Fonts (use.typekit.net), which sees your IP address and browser when it serves them.
+Most styles and scripts load from cronwatch.dev. The analytics script loads from t.cronwatch.dev, on every page except the contact form and its replies. The contact form loads Cloudflare Turnstile from challenges.cloudflare.com once you start filling it in, as described below. The fonts come from Adobe Fonts (use.typekit.net), which sees your IP address and browser when it serves them.
 
 ## Site analytics
 
@@ -32,7 +32,9 @@ Like most web servers, the one behind cronwatch.dev writes a standard access log
 
 ## The contact form
 
-When you use the [contact form](/contact/), your name, email address, and message are sent by email to the maintainer through Amazon Simple Email Service, along with the time, your IP address, and your user agent (to help spot abuse). The email address you give becomes the reply address. The contact service also logs one line per message (the time, your IP address and whether it was sent), without your name, address, or message.
+When you use the [contact form](/contact/), your name, email address, and message are sent by email to the maintainer through Amazon Simple Email Service, along with the time, your IP address, and your user agent (to help spot abuse). The email address you give becomes the reply address. The contact service also logs one line per message (the time, your IP address, and whether it was sent), without your name, address, or message.
+
+The form uses Cloudflare Turnstile to keep out spam bots. Turnstile loads only when you start using the form. To make that check, Cloudflare sees your IP address and details about your browser, and processes them under [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/).
 
 Your message is used only to reply to you. It is not added to a mailing list, and it is not shared or sold. It stays in the maintainer's mailbox for as long as the conversation needs it.
 
@@ -40,6 +42,7 @@ Your message is used only to reply to you. It is not added to a mailing list, an
 
 - The hosting provider that runs the server cronwatch.dev lives on, where the server logs are stored.
 - Amazon Web Services, which delivers contact form messages by email.
+- Cloudflare, whose Turnstile check keeps spam bots off the contact form.
 - GitHub, npm, and RubyGems, but only if you follow a link to them. They have their own privacy policies.
 
 ## Your choices
