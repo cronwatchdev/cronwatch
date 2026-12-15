@@ -112,6 +112,22 @@ test("check-links fails on what the CSP would block beyond inline style and scri
   }
 });
 
+test("check-links counts a script that one of the site's scripts loads", (t) => {
+  const loader = 'var s = document.createElement("script"); s.src = "https://widget.example/v0/api.js?render=explicit";\n';
+  const body = '<script src="/assets/site.js" defer></script>';
+  // Allowed, and so used: the CSP's script-src may name it.
+  const used = links(t, { "index.html": page(body), "assets/site.js": loader }, `${CSP.replace("https://analytics.example", "https://analytics.example https://widget.example")}`);
+  assert.equal(used.code, 0, used.out);
+  // Not allowed: the page would load it and the browser would block it.
+  const blocked = links(t, { "index.html": page(body), "assets/site.js": loader });
+  assert.equal(blocked.code, 1);
+  assert.match(blocked.out, /\/assets\/site\.js: loads a script from https:\/\/widget\.example, which the CSP's script-src does not allow/);
+  // Allowed, but nothing loads it any more.
+  const unused = links(t, { "index.html": page(body), "assets/site.js": "var x = 1;\n" }, `${CSP.replace("https://analytics.example", "https://analytics.example https://widget.example")}`);
+  assert.equal(unused.code, 1);
+  assert.match(unused.out, /script-src allows https:\/\/widget\.example, which no page loads a script from/);
+});
+
 test("check-links reads each directive as a browser does", (t) => {
   // img-src names the origin and data:, and a scheme admits every origin on it.
   const body = '<img src="https://cdn.example/a.png" alt=""><img src="data:image/png;base64,AAAA" alt=""><iframe src="https://video.example/1"></iframe>';

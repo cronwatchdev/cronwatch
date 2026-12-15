@@ -9,6 +9,9 @@
 # systemd reads the EnvironmentFile as root before it drops to the user, so
 # the file stays mode 600, owned by joncphillips, and the service user never
 # sees it.
+#
+# The same file holds TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, when set;
+# release-deploy reads only the site key line from it, for the build.
 
 [Unit]
 Description=cronwatch.dev contact form

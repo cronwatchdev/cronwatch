@@ -585,6 +585,8 @@ footer .theme .sun { display: none; }
 .contact input:hover, .contact textarea:hover { border-color: var(--tick); }
 .contact input:focus-visible, .contact textarea:focus-visible { border-color: var(--ink); outline: 1px solid var(--ink); outline-offset: 0; }
 .contact button:hover { opacity: .85; }
+/* Turnstile's widget, last in the form: empty, or hidden until a challenge is needed, so it takes back the gap above it. */
+.contact .turnstile { margin-top: -20px; }
 @media (max-width: 900px) {
   .solo { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 24px; }
   .solo > .label { padding-top: 0; }

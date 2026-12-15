@@ -9,7 +9,10 @@
  * an inline event handler (onclick="" and the like), a script, style sheet,
  * image, frame, or media file from an origin the CSP in deploy/nginx.conf
  * does not allow (a data: image included), a form posting to one, or a
- * script origin the CSP allows that no page loads from. A directory with no
+ * script origin the CSP allows that no page loads from. A script on this
+ * site that a page loads may load another itself (site.js loads Cloudflare
+ * Turnstile's on the contact form): a script URL on another origin written
+ * in one counts as loaded, and must be allowed too. A directory with no
  * pages in it fails too: a build that wrote nothing has nothing to pass.
  *
  *   node scripts/check-links.mjs [site/dist]
@@ -84,6 +87,8 @@ function allows(set, url) {
   return set.has(url.origin) || set.has(url.protocol) || set.has("*");
 }
 const scriptOrigins = new Set();
+/** This site's scripts that pages load, by the file they are built to. */
+const ownScripts = new Set();
 
 const problems = [];
 let checked = 0;
@@ -129,7 +134,11 @@ for (const page of pages) {
   // Other origins a page loads code, styles, images, frames, or media from, or posts a form to, must be in the CSP.
   for (const m of html.matchAll(/<script\b[^>]*\ssrc="([^"]*)"/gi)) {
     const url = elsewhere(m[1]);
-    if (!url) continue;
+    if (!url) {
+      const own = resolveFile(new URL(decodeEntities(m[1]).trim(), pageUrl).pathname);
+      if (own && own.endsWith(".js")) ownScripts.add(own);
+      continue;
+    }
     scriptOrigins.add(url.origin);
     if (!scriptSrc.has(url.origin)) problems.push(`${rel}: a script from ${url.origin}, which the CSP's script-src does not allow`);
   }
@@ -176,6 +185,16 @@ for (const page of pages) {
     if (fragment && file.endsWith(".html") && !idsOf(file).has(fragment)) {
       problems.push(`${rel}: ${raw} (no id "${fragment}" on ${path.relative(DIST, file)})`);
     }
+  }
+}
+
+// Scripts this site's own scripts load, from a URL written in them.
+for (const file of ownScripts) {
+  const rel = `/${path.relative(DIST, file).split(path.sep).join("/")}`;
+  for (const m of readFileSync(file, "utf8").matchAll(/["'](https?:\/\/[^"'\s/]+)\/[^"'\s]*\.js(?:\?[^"'\s]*)?["']/g)) {
+    const origin = new URL(m[1]).origin;
+    scriptOrigins.add(origin);
+    if (!scriptSrc.has(origin)) problems.push(`${rel}: loads a script from ${origin}, which the CSP's script-src does not allow`);
   }
 }
 

@@ -64,6 +64,74 @@
     });
   });
 
+  // Cloudflare Turnstile, when the build gave the form a site key. It loads
+  // the first time someone starts on the form, so no page pays for it up
+  // front, and runs "interaction-only": most people never see it. The widget
+  // puts its token in a hidden cf-turnstile-response field inside the form.
+  // Pressing Send before it has answered waits for it; if it can't run, the
+  // form goes without a token and the service sends the error page.
+  var turnstileApi = null;
+  function loadTurnstile() {
+    if (turnstileApi) return turnstileApi;
+    turnstileApi = new Promise(function (resolve, reject) {
+      if (window.turnstile) return resolve(window.turnstile);
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.onload = function () { if (window.turnstile) resolve(window.turnstile); else reject(new Error("turnstile missing")); };
+      s.onerror = function () { turnstileApi = null; reject(new Error("turnstile failed to load")); };
+      document.head.appendChild(s);
+    });
+    return turnstileApi;
+  }
+  document.querySelectorAll("form.contact[data-sitekey]").forEach(function (form) {
+    var box = form.querySelector(".turnstile");
+    if (!box) return;
+    // null until Turnstile answers, "" when it couldn't run, else the token.
+    var token = null, waiting = false, started = false, widget = null;
+    var answer = function (value) {
+      token = value;
+      // A token (or none at all) lets a waiting press go; an expired one (null) keeps it waiting.
+      if (waiting && value !== null) {
+        waiting = false;
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+      }
+    };
+    var start = function () {
+      if (started) return;
+      started = true;
+      loadTurnstile().then(function (api) {
+        widget = api.render(box, {
+          sitekey: form.getAttribute("data-sitekey"),
+          action: "contact",
+          appearance: "interaction-only",
+          size: "flexible",
+          theme: root.getAttribute("data-theme") === "dark" ? "dark" : "light",
+          callback: function (value) { answer(value); },
+          "expired-callback": function () { answer(null); },
+          "error-callback": function () { answer(""); },
+        });
+      }, function () {
+        started = false;
+        answer("");
+      });
+    };
+    form.addEventListener("focusin", start);
+    form.addEventListener("pointerdown", start);
+    form.addEventListener("submit", function (e) {
+      if (token !== null) return;
+      e.preventDefault();
+      waiting = true;
+      start();
+    });
+    // Back to a page the browser kept after sending: that token is spent, so get a fresh one.
+    window.addEventListener("pageshow", function (e) {
+      if (!e.persisted || widget === null) return;
+      token = null;
+      loadTurnstile().then(function (api) { api.reset(widget); }, function () {});
+    });
+  });
+
   // The docs sidebar sticks 24px from the top, but until the page has
   // scrolled that far it starts lower, under the masthead. Its list scrolls
   // inside it, so its height has to end above the bottom of the window from

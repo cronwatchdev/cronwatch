@@ -19,7 +19,8 @@
 #   /var/www/cronwatch.dev-releases/<name>/  one git worktree per release, built where it sits
 #   /var/www/cronwatch.dev                   symlink to the live release; nginx serves its site/dist
 #
-# A new release gets npm ci and `npm run build:site`. The output must contain
+# A new release gets npm ci and `npm run build:site`, with the Turnstile site
+# key from the contact service's env file when it has one. The output must contain
 # an index.html that mentions CronWatch and carries the day's strip (the build
 # fails without the demo captures, and this catches it if it ever did not),
 # plus the docs. Only then is the release marked
@@ -179,12 +180,25 @@ echo "Installing npm packages (Node $(node -v))..."
 # installed; the packages (and native drivers like better-sqlite3) are not.
 npm ci --workspace site --no-audit --no-fund --ignore-scripts 9>&-
 
-echo "Building the site..."
-npm run build:site 9>&-
+# Cloudflare Turnstile's site key goes into the contact form at build time.
+# It lives in the contact service's env file, beside the secret the service
+# checks tokens with, so the two are set in one place. Only that line is
+# read: the build never sees the AWS keys. Without it the form has no widget.
+CONTACT_ENV="$HOME/.config/cronwatch-contact.env"
+SITE_KEY=""
+if [ -r "$CONTACT_ENV" ]; then
+    SITE_KEY=$(sed -n 's/^[[:space:]]*TURNSTILE_SITE_KEY[[:space:]]*=[[:space:]]*//p' "$CONTACT_ENV" | tail -n 1 | tr -d "\"' \r")
+fi
+
+echo "Building the site (Turnstile $([ -n "$SITE_KEY" ] && echo on || echo off))..."
+TURNSTILE_SITE_KEY="$SITE_KEY" npm run build:site 9>&-
 [ -f "$WEB_ROOT/index.html" ] || { echo "The build left no $WEB_ROOT/index.html." >&2; false; }
 grep -q "CronWatch" "$WEB_ROOT/index.html" || { echo "$WEB_ROOT/index.html does not look like the site." >&2; false; }
 grep -q '<svg class="tl wide"' "$WEB_ROOT/index.html" || { echo "$WEB_ROOT/index.html has no timeline of runs; are the demo captures missing?" >&2; false; }
 [ -f "$WEB_ROOT/docs/index.html" ] || { echo "The build left no docs." >&2; false; }
+if [ -n "$SITE_KEY" ]; then
+    grep -qF "data-sitekey=\"$SITE_KEY\"" "$WEB_ROOT/contact/index.html" || { echo "The contact form does not carry the Turnstile site key." >&2; false; }
+fi
 # The build output is all nginx serves; node_modules is not needed after this.
 rm -rf node_modules
 touch .release-ok

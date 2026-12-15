@@ -18,11 +18,14 @@
  *   CONTACT_PORT                               default 3790; it listens on 127.0.0.1 only
  *   CONTACT_ORIGIN                             the site the form is on, default https://cronwatch.dev
  *   CONTACT_SES_URL                            tests only: a local endpoint in place of SES
+ *   TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY   Cloudflare Turnstile; without them posts are not checked by it (turnstile.mjs)
+ *   TURNSTILE_VERIFY_URL                       tests only: a local endpoint in place of siteverify
  */
 import { createHash, createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { readTurnstile, tokenHosts, turnstileStatus, verifyTurnstile } from "./turnstile.mjs";
 
 export const MAX_BODY = 16 * 1024;
 export const MIN_FILL_MS = 3000;
@@ -223,6 +226,7 @@ export function readConfig(env) {
   }
   return {
     region, port, sesUrl, origin,
+    turnstile: { ...readTurnstile(env), ...tokenHosts(origin) },
     from: env.CONTACT_FROM.trim(),
     to: env.CONTACT_TO.trim(),
     credentials: { accessKeyId: env.AWS_ACCESS_KEY_ID.trim(), secretAccessKey: env.AWS_SECRET_ACCESS_KEY.trim(), sessionToken: env.AWS_SESSION_TOKEN?.trim() || undefined },
@@ -314,6 +318,14 @@ export function createContactServer(config, { log = (line) => console.log(line),
         record(ip, form.drop ? "dropped" : "rejected", form.reason);
         return finish(303, form.drop ? SENT : FAILED);
       }
+      // Turnstile's token, checked with Cloudflare before the post counts against the limits.
+      const token = fields.get("cf-turnstile-response");
+      const { hosts, local } = config.turnstile;
+      const unverified = await verifyTurnstile(config.turnstile, { token, ip, action: "contact", hosts, local });
+      if (unverified) {
+        record(ip, "rejected", unverified);
+        return finish(303, FAILED);
+      }
       const limited = limiter.take(sourceKey(ip), now());
       if (limited) {
         record(ip, "rejected", limited);
@@ -339,6 +351,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
     console.error(`cronwatch-contact: ${e.message}`);
     process.exit(1);
   }
+  const status = turnstileStatus(config.turnstile);
+  if (status) console[status.level](`cronwatch-contact: ${status.text}`);
   const server = createContactServer(config);
   server.requestTimeout = 15_000;
   server.headersTimeout = 10_000;

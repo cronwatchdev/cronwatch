@@ -175,8 +175,9 @@ const assets = { css: "", js: "", theme: "", search: "", index: "" };
    dark paper when the sheet is turned over. */
 const THEME_COLOR = "#f4f4f5";
 
-/* Runlight, the owner's analytics. Left off the contact pages, so a script
-   from another origin never shares a page with what someone types there. */
+/* Runlight, the owner's analytics. Left off the contact pages, so the only
+   script from another origin that shares a page with what someone types
+   there is Cloudflare Turnstile's, and only once they start on the form. */
 const ANALYTICS = `<script defer src="https://t.cronwatch.dev/s.js?site=cronwatch.dev" data-site="cronwatch.dev"></script>\n`;
 
 function layout({ title, description, body, path: pagePath, kind = "page", index = true, head = "" }) {
@@ -608,20 +609,33 @@ function solo(label, inner) {
 }
 
 /**
+ * Cloudflare Turnstile's site key, read from the environment at build time:
+ * the site is built on the server, where release-deploy takes it from the
+ * contact service's env file, beside the secret the service checks tokens
+ * with. Without it the form has no widget.
+ */
+const TURNSTILE_SITE_KEY = (process.env.TURNSTILE_SITE_KEY ?? "").trim();
+if (TURNSTILE_SITE_KEY && !/^[0-9A-Za-z_-]{1,100}$/.test(TURNSTILE_SITE_KEY)) throw new Error("TURNSTILE_SITE_KEY does not look like a Turnstile site key");
+
+/**
  * The contact form. It posts to /contact, which nginx hands to
  * deploy/contact/server.mjs; the service answers with a redirect to
- * /contact/sent/ or /contact/error/, so it works without script. site.js
+ * /contact/sent/ or /contact/error/. site.js
  * fills `t` with how long the page was open before sending, measured in the
  * browser; the service turns away anything sent in under three seconds.
- * `website` is a trap for bots and stays empty for people.
+ * `website` is a trap for bots and stays empty for people. With a Turnstile
+ * site key, the form carries it as data-sitekey and site.js puts the widget
+ * in .turnstile, which adds the token as cf-turnstile-response; the service
+ * then refuses a post without a good one, so the form needs script. Without
+ * the key it works without script.
  */
-const CONTACT_FORM = `<form class="contact" method="post" action="/contact">
+const CONTACT_FORM = `<form class="contact" method="post" action="/contact"${TURNSTILE_SITE_KEY ? ` data-sitekey="${escape(TURNSTILE_SITE_KEY)}"` : ""}>
 <p class="field"><label for="c-name">Name</label><input id="c-name" name="name" type="text" required maxlength="200" autocomplete="name"></p>
 <p class="field"><label for="c-email">Email</label><input id="c-email" name="email" type="email" required maxlength="320" autocomplete="email" spellcheck="false"></p>
 <p class="field"><label for="c-message">Message</label><textarea id="c-message" name="message" required maxlength="5000" rows="8"></textarea></p>
 <p class="vh" aria-hidden="true"><label for="c-website">Leave this empty</label><input id="c-website" name="website" type="text" tabindex="-1" autocomplete="off"></p>
 <input type="hidden" name="t" value="">
-<p><button class="prompt-btn" type="submit">Send</button></p>
+<p><button class="prompt-btn" type="submit">Send</button></p>${TURNSTILE_SITE_KEY ? `\n<div class="turnstile"></div>` : ""}
 </form>`;
 
 const CONTACT_INTRO = `<h1>Contact</h1>
