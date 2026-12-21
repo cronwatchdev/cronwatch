@@ -11,7 +11,7 @@
       "GHSA-c38w-74pg-36hr",
       "GHSA-4grx-2x9w-596c"
     ],
-    "expires": "2027-01-10",
+    "expires": "2027-04-10",
     "reason": "The fix (0.10.0) needs crypto-bigint 0.7.11 and so ctutils 0.4.8, which needs Rust 1.87, and Cargo keeps one ctutils 0.4 release for the whole lockfile, held at 0.4.2 for the Rust 1.85 floor. Only the SQLx MySQL tests enable mysql-rsa. SQLx uses public-key encryption for client authentication, never the private-key operation affected by the Marvin timing attack. The published libraries leave mysql-rsa to the app. Review or remove by expiry."
   },
   {
@@ -24,7 +24,7 @@
     "advisories": [
       "RUSTSEC-2026-0385"
     ],
-    "expires": "2027-01-10",
+    "expires": "2027-04-10",
     "reason": "The fix (0.4.4) needs Rust 1.87, and the lockfile builds the core and cronwatch-tokio-cron-scheduler on their Rust 1.85 floor. The lockfile is not published: an app on Rust 1.87 or newer resolves the fixed release. The core reaches ctutils through digest for HMAC-SHA256 signing of outgoing webhooks, which computes a MAC and never compares one. Remove when the floor reaches 1.87."
   },
   {
@@ -37,7 +37,7 @@
     "advisories": [
       "RUSTSEC-2026-0387"
     ],
-    "expires": "2027-01-10",
+    "expires": "2027-04-10",
     "reason": "The fix (0.7.6) requires ctutils 0.4.5, which needs Rust 1.87, and Cargo keeps one ctutils 0.4 release for the whole lockfile, held at 0.4.2 for the Rust 1.85 floor. crypto-bigint is reached only through SQLx's mysql-rsa, which only the MySQL tests enable, and it encrypts with a public key there. The lockfile is not published. Remove when the floor reaches 1.87."
   },
   {
