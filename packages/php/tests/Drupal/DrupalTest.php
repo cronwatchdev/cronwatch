@@ -214,15 +214,20 @@ final class DrupalTest extends TestCase
      */
     private static function exec(array $command, ?string $cwd = null, ?array $env = null): array
     {
-        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $cwd, $env);
+        // Standard error goes to a file: read from a pipe after standard output, a child that fills
+        // its buffer (Composer's deprecation notices on a new PHP) would wait on it forever.
+        $errFile = (string) tempnam(sys_get_temp_dir(), 'cwd-err');
+        $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $errFile, 'w']], $pipes, $cwd, $env);
         if (!is_resource($process)) {
+            @unlink($errFile);
             throw new \RuntimeException('could not start ' . $command[0]);
         }
         $out = stream_get_contents($pipes[1]);
-        $err = stream_get_contents($pipes[2]);
         fclose($pipes[1]);
-        fclose($pipes[2]);
-        return [proc_close($process), (string) $out, (string) $err];
+        $code = proc_close($process);
+        $err = (string) file_get_contents($errFile);
+        @unlink($errFile);
+        return [$code, (string) $out, $err];
     }
 
     /**
