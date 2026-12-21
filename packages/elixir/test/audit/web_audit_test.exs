@@ -140,7 +140,9 @@ defmodule Cronwatch.Audit.WebServerTest do
         body
       end
 
-    :ok =
+    # A server that refuses a body may close before all of it is sent, so a
+    # failed send is read as a closed connection, as the caller expects.
+    _sent =
       :gen_tcp.send(socket, [
         "POST /cronwatch/api/jobs/x/silence HTTP/1.1\r\nhost: app.test\r\nconnection: close\r\n",
         "authorization: Bearer tok\r\ncontent-type: application/x-www-form-urlencoded\r\n",
