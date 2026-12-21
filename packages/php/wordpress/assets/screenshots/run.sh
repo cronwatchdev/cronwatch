@@ -28,7 +28,7 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 PHP_DIR=$(cd "$HERE/../../.." && pwd)
-WP_VERSION=${WP_VERSION:-7.1.2}
+WP_VERSION=${WP_VERSION:-7.2}
 : "${PLAYWRIGHT:?set PLAYWRIGHT to the playwright package directory}"
 CWS_WORK=$(mktemp -d)
 export CWS_WORK PLAYWRIGHT

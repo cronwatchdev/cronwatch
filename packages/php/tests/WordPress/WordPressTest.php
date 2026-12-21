@@ -22,7 +22,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class WordPressTest extends TestCase
 {
-    public const WORDPRESS = '7.1.2';
+    public const WORDPRESS = '7.2';
 
     private static ?string $skip = null;
     private static string $dir = '';
